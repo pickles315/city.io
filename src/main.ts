@@ -169,7 +169,8 @@ function makeTile(kind: Kind, x: number, z: number) {
       shop: [0xc9b4a0, 0xa9bdba, 0xd1c19b, 0xb9a9c8],
       factory: [0xaeb4b0, 0xb8aa91, 0x9daeb1, 0xc1b7a5]
     };
-    const wallColor = wallColors[kind][variation]!;
+    const buildingKind = kind as "home" | "shop" | "factory";
+    const wallColor = wallColors[buildingKind][variation]!;
     const walls = material(wallColor);
     const roofColor = kind === "home" ? [0x854f42, 0x5c6870, 0x9a674a, 0x596b55][variation]! :
       kind === "shop" ? [0x536b78, 0x76634f, 0x596d61, 0x6a587b][variation]! : 0x626b6c;
