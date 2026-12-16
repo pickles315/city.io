@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import "./style.css";
 
-type Tool = "road" | "residential" | "commercial" | "industrial" | "bulldoze";
+type Tool = "road" | "residential" | "commercial" | "industrial" | "tree" | "park" | "bulldoze";
 type Kind = Tool | "home" | "shop" | "factory";
 type Cell = { kind: Kind; mesh: THREE.Group };
 type SaveData = { version: 1; money: number; population: number; cells: { x: number; z: number; kind: Kind }[] };
@@ -70,10 +70,10 @@ const hit = new THREE.Vector3();
 const cells = new Map<string, Cell>();
 const mapLimit = 12;
 const key = (x: number, z: number) => `${x},${z}`;
-const costs: Record<Tool, number> = { road: 120, residential: 80, commercial: 100, industrial: 100, bulldoze: 0 };
+const costs: Record<Tool, number> = { road: 120, residential: 80, commercial: 100, industrial: 100, tree: 60, park: 180, bulldoze: 0 };
 const tileColors: Record<string, number> = {
   road: 0x454d52, residential: 0x477b5c, commercial: 0x76618d, industrial: 0x9a8050,
-  home: 0xd2b58c, shop: 0xb5a2d1, factory: 0xb6a477
+  home: 0xd2b58c, shop: 0xb5a2d1, factory: 0xb6a477, tree: 0x477c54, park: 0x609565
 };
 
 let selectedTool: Tool = "road";
@@ -105,27 +105,80 @@ function makeTile(kind: Kind, x: number, z: number) {
     stripe.position.y = 0.118;
     group.add(stripe);
   } else if (kind === "residential" || kind === "commercial" || kind === "industrial") {
-    const overlay = new THREE.Mesh(
-      new THREE.BoxGeometry(0.78, 0.018, 0.78),
-      new THREE.MeshBasicMaterial({ color: tileColors[kind], transparent: true, opacity: 0.3 })
-    );
+    const overlay = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.018, 0.78), new THREE.MeshBasicMaterial({ color: tileColors[kind], transparent: true, opacity: 0.3 }));
     overlay.position.y = 0.095;
     group.add(overlay);
+  } else if (kind === "tree" || kind === "park") {
+    const grass = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.035, 0.9), material(kind === "park" ? 0x75a66d : 0x62845d));
+    grass.position.y = 0.105;
+    group.add(grass);
+    const addTree = (tx: number, tz: number, scale = 1) => {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.045 * scale, 0.065 * scale, 0.28 * scale, 6), material(0x79543b));
+      trunk.position.set(tx, 0.25 * scale + 0.1, tz);
+      trunk.castShadow = true;
+      group.add(trunk);
+      const crown = new THREE.Mesh(new THREE.ConeGeometry(0.23 * scale, 0.52 * scale, 7), material(0x4c8b59));
+      crown.position.set(tx, 0.56 * scale + 0.1, tz);
+      crown.castShadow = true;
+      group.add(crown);
+      const crownTop = new THREE.Mesh(new THREE.ConeGeometry(0.16 * scale, 0.38 * scale, 7), material(0x75a85e));
+      crownTop.position.set(tx, 0.82 * scale + 0.1, tz);
+      crownTop.castShadow = true;
+      group.add(crownTop);
+    };
+    if (kind === "tree") addTree(0, 0, 1.05);
+    else {
+      const path = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, 0.82), material(0xc7b99a));
+      path.position.set(0, 0.14, 0);
+      group.add(path);
+      addTree(-0.27, -0.25, 0.65);
+      addTree(0.27, 0.25, 0.65);
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.055, 0.08), material(0x79563d));
+      bench.position.set(0.25, 0.2, -0.22);
+      group.add(bench);
+    }
   } else {
-    const height = kind === "home" ? 0.58 : kind === "shop" ? 0.9 : 0.74;
-    const width = kind === "home" ? 0.56 : 0.68;
-    const building = new THREE.Mesh(new THREE.BoxGeometry(width, height, width), material(tileColors[kind]));
+    const variation = Math.abs((x * 73856093) ^ (z * 19349663)) % 4;
+    const height = (kind === "home" ? 0.52 : kind === "shop" ? 0.72 : 0.68) + variation * 0.09;
+    const width = kind === "home" ? 0.48 + (variation % 2) * 0.08 : 0.62;
+    const depth = kind === "factory" ? 0.62 : width;
+    const building = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material(tileColors[kind]));
     building.position.y = 0.12 + height / 2;
     building.castShadow = true;
     building.receiveShadow = true;
     group.add(building);
-    const roof = new THREE.Mesh(
-      new THREE.BoxGeometry(width + 0.06, 0.09, width + 0.06),
-      material(kind === "home" ? 0x754d3d : kind === "shop" ? 0x55496b : 0x665c4a)
-    );
-    roof.position.y = 0.12 + height + 0.045;
-    roof.castShadow = true;
-    group.add(roof);
+    const roofColor = kind === "home" ? 0x754d3d : kind === "shop" ? 0x55496b : 0x665c4a;
+    if (kind === "home" && variation % 2 === 0) {
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(width * 0.78, 0.34, 4), material(roofColor));
+      roof.rotation.y = Math.PI / 4;
+      roof.position.y = 0.12 + height + 0.13;
+      roof.castShadow = true;
+      group.add(roof);
+    } else {
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(width + 0.07, 0.08, depth + 0.07), material(roofColor));
+      roof.position.y = 0.12 + height + 0.04;
+      roof.castShadow = true;
+      group.add(roof);
+    }
+    const windowMaterial = new THREE.MeshStandardMaterial({ color: 0xb9d9d9, emissive: 0x263f45, roughness: 0.35 });
+    const floors = Math.max(1, Math.floor(height / 0.22));
+    for (let floor = 0; floor < floors; floor++) {
+      for (let column = 0; column < 2; column++) {
+        const windowMesh = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.095, 0.018), windowMaterial);
+        windowMesh.position.set((column - 0.5) * width * 0.48, 0.2 + floor * 0.2, -depth / 2 - 0.011);
+        group.add(windowMesh);
+      }
+    }
+    if (kind === "home") {
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.19, 0.025), material(0x594333));
+      door.position.set(0, 0.215, -depth / 2 - 0.015);
+      group.add(door);
+    }
+    if (kind === "factory") {
+      const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.32, 0.13), material(0x77736a));
+      chimney.position.set(width * 0.28, 0.12 + height + 0.19, depth * 0.2);
+      group.add(chimney);
+    }
   }
   return group;
 }
@@ -243,7 +296,7 @@ document.querySelectorAll<HTMLButtonElement>(".tool").forEach((button) => {
 });
 
 window.addEventListener("keydown", (event) => {
-  const shortcuts: Record<string, Tool> = { "1": "road", "2": "residential", "3": "commercial", "4": "industrial", x: "bulldoze", X: "bulldoze" };
+  const shortcuts: Record<string, Tool> = { "1": "road", "2": "residential", "3": "commercial", "4": "industrial", "5": "tree", "6": "park", x: "bulldoze", X: "bulldoze" };
   const tool = shortcuts[event.key];
   if (tool) document.querySelector<HTMLButtonElement>(`[data-tool="${tool}"]`)?.click();
   if (event.code === "Space") {
