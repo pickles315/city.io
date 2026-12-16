@@ -266,6 +266,18 @@ function putCell(x: number, z: number, kind: Kind) {
   const mesh = makeTile(kind, x, z);
   city.add(mesh);
   cells.set(id, { kind, mesh });
+  if (kind === "road") refreshAdjacentRoads(x, z);
+}
+
+function refreshAdjacentRoads(x: number, z: number) {
+  for (const [nx, nz] of [[x - 1, z], [x + 1, z], [x, z - 1], [x, z + 1]]) {
+    const neighbour = cells.get(key(nx!, nz!));
+    if (!neighbour || neighbour.kind !== "road") continue;
+    city.remove(neighbour.mesh);
+    const refreshed = makeTile("road", nx!, nz!);
+    city.add(refreshed);
+    cells.set(key(nx!, nz!), { kind: "road", mesh: refreshed });
+  }
 }
 
 function removeCell(x: number, z: number) {
@@ -274,6 +286,7 @@ function removeCell(x: number, z: number) {
   if (!cell) return;
   city.remove(cell.mesh);
   cells.delete(id);
+  if (cell.kind === "road") refreshAdjacentRoads(x, z);
 }
 
 function updateStats() {
@@ -368,6 +381,7 @@ renderer.domElement.addEventListener("pointerdown", (event) => {
   painting = true;
   paintPointerId = event.pointerId;
   lastPaintedTile = "";
+  renderer.domElement.setPointerCapture(event.pointerId);
   const tile = pointerToTile(event);
   if (tile) {
     lastPaintedTile = key(tile.x, tile.z);
