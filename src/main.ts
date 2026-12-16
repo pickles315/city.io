@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { Capacitor } from "@capacitor/core";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { getGrowthCandidates } from "./simulation";
 import "./style.css";
@@ -6,7 +7,14 @@ import "./style.css";
 type Tool = "road" | "residential" | "commercial" | "industrial" | "tree" | "park" | "bulldoze";
 type Kind = Tool | "home" | "shop" | "factory";
 type Cell = { kind: Kind; mesh: THREE.Group };
-type SaveData = { version: 1; money: number; population: number; cells: { x: number; z: number; kind: Kind }[] };
+type SaveData = { version: 1 | 2; money: number; population: number; cells: { x: number; z: number; kind: Kind }[] };
+
+const isNativeApp = Capacitor.isNativePlatform();
+if (isNativeApp) document.body.classList.add("mobile-app");
+const desktopMedia = window.matchMedia("(max-width: 900px)");
+const applyDesktopGate = () => document.body.classList.toggle("desktop-blocked", !isNativeApp && desktopMedia.matches);
+applyDesktopGate();
+window.addEventListener("resize", applyDesktopGate);
 
 const root = document.querySelector<HTMLDivElement>("#world")!;
 const scene = new THREE.Scene();
@@ -225,6 +233,7 @@ function placeTile(x: number, z: number) {
     if (existing.kind === "home") population = Math.max(0, population - 4);
     removeCell(x, z);
     updateStats();
+    persistCity();
     showToast("Tile cleared");
     return;
   }
@@ -240,6 +249,7 @@ function placeTile(x: number, z: number) {
   money -= cost;
   putCell(x, z, selectedTool);
   updateStats();
+  persistCity();
 }
 
 function growCity() {
@@ -256,7 +266,10 @@ function growCity() {
     money += building.kind === "home" ? 25 : 45;
   }
   updateStats();
-  if (newBuildings.length) showToast("Your city is starting to grow!");
+  if (newBuildings.length) {
+    persistCity();
+    showToast("Your city is starting to grow!");
+  }
 }
 
 function pointerToTile(event: PointerEvent) {
@@ -314,6 +327,18 @@ function zoom(factor: number) {
 }
 document.querySelector("#zoom-in")!.addEventListener("click", () => zoom(1.18));
 document.querySelector("#zoom-out")!.addEventListener("click", () => zoom(0.85));
+document.querySelectorAll<HTMLButtonElement>("[data-pan]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const [dx, dz] = button.dataset.pan!.split(",").map(Number);
+    const step = 1.6;
+    camera.position.x += dx! * step;
+    camera.position.z += dz! * step;
+    controls.target.x += dx! * step;
+    controls.target.z += dz! * step;
+    controls.update();
+  });
+});
+
 document.querySelector("#reset-camera")!.addEventListener("click", () => {
   camera.position.set(24, 28, 24);
   controls.target.set(0, 0, 0);
@@ -326,16 +351,21 @@ renderer.domElement.addEventListener("wheel", (event) => {
   zoom(event.deltaY > 0 ? 0.92 : 1.08);
 }, { passive: false });
 
-function saveCity() {
+function persistCity() {
   const data: SaveData = {
-    version: 1, money, population,
+    version: 2, money, population,
     cells: [...cells.entries()].map(([id, cell]) => {
       const [x, z] = id.split(",").map(Number);
       return { x: x!, z: z!, kind: cell.kind };
     })
   };
+  // Keep the original key so existing browser saves are upgraded in place.
   localStorage.setItem("cityio-save-v1", JSON.stringify(data));
-  showToast("City saved in this browser");
+}
+
+function saveCity() {
+  persistCity();
+  showToast("City saved on this device");
 }
 
 function loadCity() {
@@ -343,16 +373,21 @@ function loadCity() {
   if (!raw) return;
   try {
     const data = JSON.parse(raw) as SaveData;
-    if (data.version !== 1 || !Array.isArray(data.cells)) return;
+    if ((data.version !== 1 && data.version !== 2) || !Array.isArray(data.cells)) return;
     for (const cell of data.cells) putCell(cell.x, cell.z, cell.kind);
     money = data.money;
     population = data.population;
     updateStats();
+    if (data.version === 1) persistCity();
   } catch {
     showToast("Couldn't load the saved city");
   }
 }
 document.querySelector("#save-button")!.addEventListener("click", saveCity);
+window.addEventListener("pagehide", persistCity);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") persistCity();
+});
 loadCity();
 updateStats();
 
