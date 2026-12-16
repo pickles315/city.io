@@ -108,12 +108,25 @@ function makeTile(kind: Kind, x: number, z: number) {
   group.add(base);
 
   if (kind === "road") {
-    const asphalt = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.035, 0.88), material(0x30383d));
+    // Every road tile fills the full grid cell so neighbouring tiles meet
+    // without the thin grass gaps that made the old roads look disconnected.
+    const asphalt = new THREE.Mesh(new THREE.BoxGeometry(1.035, 0.045, 1.035), material(0x30383d));
     asphalt.position.y = 0.095;
+    asphalt.receiveShadow = true;
     group.add(asphalt);
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.012, 0.52), new THREE.MeshBasicMaterial({ color: 0xc7bd91 }));
-    stripe.position.y = 0.118;
-    group.add(stripe);
+
+    const hasEastWest = cells.get(key(x - 1, z))?.kind === "road" || cells.get(key(x + 1, z))?.kind === "road";
+    const hasNorthSouth = cells.get(key(x, z - 1))?.kind === "road" || cells.get(key(x, z + 1))?.kind === "road";
+    // Keep a single centre line on straight roads; leave junctions clear.
+    if (!(hasEastWest && hasNorthSouth)) {
+      const horizontal = hasEastWest && !hasNorthSouth;
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(horizontal ? 1.02 : 0.035, 0.012, horizontal ? 0.035 : 1.02),
+        new THREE.MeshBasicMaterial({ color: 0xc7bd91 })
+      );
+      stripe.position.y = 0.124;
+      group.add(stripe);
+    }
   } else if (kind === "residential" || kind === "commercial" || kind === "industrial") {
     const overlay = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.018, 0.78), new THREE.MeshBasicMaterial({ color: tileColors[kind], transparent: true, opacity: 0.3 }));
     overlay.position.y = 0.095;
@@ -148,45 +161,98 @@ function makeTile(kind: Kind, x: number, z: number) {
       group.add(bench);
     }
   } else {
+    // Procedural low-poly building families. Each tile gets a stable style
+    // variation so a neighbourhood does not look like repeated cubes.
     const variation = Math.abs((x * 73856093) ^ (z * 19349663)) % 4;
-    const height = (kind === "home" ? 0.52 : kind === "shop" ? 0.72 : 0.68) + variation * 0.09;
-    const width = kind === "home" ? 0.48 + (variation % 2) * 0.08 : 0.62;
-    const depth = kind === "factory" ? 0.62 : width;
-    const building = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material(tileColors[kind]));
-    building.position.y = 0.12 + height / 2;
-    building.castShadow = true;
-    building.receiveShadow = true;
-    group.add(building);
-    const roofColor = kind === "home" ? 0x754d3d : kind === "shop" ? 0x55496b : 0x665c4a;
-    if (kind === "home" && variation % 2 === 0) {
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(width * 0.78, 0.34, 4), material(roofColor));
-      roof.rotation.y = Math.PI / 4;
-      roof.position.y = 0.12 + height + 0.13;
-      roof.castShadow = true;
-      group.add(roof);
-    } else {
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(width + 0.07, 0.08, depth + 0.07), material(roofColor));
-      roof.position.y = 0.12 + height + 0.04;
-      roof.castShadow = true;
-      group.add(roof);
-    }
-    const windowMaterial = new THREE.MeshStandardMaterial({ color: 0xb9d9d9, emissive: 0x263f45, roughness: 0.35 });
-    const floors = Math.max(1, Math.floor(height / 0.22));
+    const wallColors: Record<"home" | "shop" | "factory", number[]> = {
+      home: [0xd7c19b, 0xc5b8a0, 0xe0c6a7, 0xbac7b4],
+      shop: [0xc9b4a0, 0xa9bdba, 0xd1c19b, 0xb9a9c8],
+      factory: [0xaeb4b0, 0xb8aa91, 0x9daeb1, 0xc1b7a5]
+    };
+    const wallColor = wallColors[kind][variation]!;
+    const walls = material(wallColor);
+    const roofColor = kind === "home" ? [0x854f42, 0x5c6870, 0x9a674a, 0x596b55][variation]! :
+      kind === "shop" ? [0x536b78, 0x76634f, 0x596d61, 0x6a587b][variation]! : 0x626b6c;
+    const roofMat = material(roofColor);
+    const glass = new THREE.MeshStandardMaterial({ color: 0x9ed0d5, emissive: 0x263f45, roughness: 0.28, metalness: 0.08 });
+    const trim = material(kind === "home" ? 0xf0dfc1 : 0x46565a);
+    const foundation = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.09, 0.82), material(0x77796d));
+    foundation.position.y = 0.14;
+    foundation.receiveShadow = true;
+    group.add(foundation);
+
+    const height = kind === "home" ? 0.58 + (variation % 2) * 0.12 :
+      kind === "shop" ? 0.78 + (variation === 2 ? 0.18 : 0) : 0.58;
+    const width = kind === "home" ? 0.55 + (variation % 2) * 0.08 : kind === "shop" ? 0.7 : 0.78;
+    const depth = kind === "factory" ? 0.72 : kind === "shop" ? 0.62 : width;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), walls);
+    body.position.y = 0.185 + height / 2;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    group.add(body);
+
+    // Front and side windows are recessed-looking, with trim and sills.
+    const floors = kind === "home" ? 1 + (variation % 2) : kind === "shop" ? Math.max(1, Math.floor(height / 0.27)) : 1;
     for (let floor = 0; floor < floors; floor++) {
-      for (let column = 0; column < 2; column++) {
-        const windowMesh = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.095, 0.018), windowMaterial);
-        windowMesh.position.set((column - 0.5) * width * 0.48, 0.2 + floor * 0.2, -depth / 2 - 0.011);
-        group.add(windowMesh);
+      const y = 0.28 + floor * 0.25;
+      const count = kind === "factory" ? 3 : 2;
+      for (let col = 0; col < count; col++) {
+        const wx = (col - (count - 1) / 2) * (width * 0.31);
+        const win = new THREE.Mesh(new THREE.BoxGeometry(kind === "shop" && floor === 0 ? 0.2 : 0.105, kind === "shop" && floor === 0 ? 0.22 : 0.12, 0.018), glass);
+        win.position.set(wx, y, -depth / 2 - 0.012);
+        group.add(win);
+        const sill = new THREE.Mesh(new THREE.BoxGeometry(kind === "shop" && floor === 0 ? 0.22 : 0.12, 0.025, 0.035), trim);
+        sill.position.set(wx, y - 0.075, -depth / 2 - 0.018);
+        group.add(sill);
       }
     }
+
     if (kind === "home") {
-      const door = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.19, 0.025), material(0x594333));
-      door.position.set(0, 0.215, -depth / 2 - 0.015);
+      // Gabled roof, chimney, front door and a tiny porch.
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(width * 0.78, 0.38, 4), roofMat);
+      roof.rotation.y = Math.PI / 4;
+      roof.position.y = 0.185 + height + 0.16;
+      roof.castShadow = true;
+      group.add(roof);
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.23, 0.035), material(0x684a37));
+      door.position.set(0, 0.30, -depth / 2 - 0.02);
       group.add(door);
-    }
-    if (kind === "factory") {
-      const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.32, 0.13), material(0x77736a));
-      chimney.position.set(width * 0.28, 0.12 + height + 0.19, depth * 0.2);
+      const porch = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.045, 0.2), material(0xb5a58a));
+      porch.position.set(0, 0.19, -0.39);
+      group.add(porch);
+      const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.3, 0.11), material(0x8b7566));
+      chimney.position.set(width * 0.28, 0.185 + height + 0.2, depth * 0.16);
+      chimney.castShadow = true;
+      group.add(chimney);
+    } else if (kind === "shop") {
+      // Flat parapet, colourful awning and a broad street-facing shopfront.
+      const parapet = new THREE.Mesh(new THREE.BoxGeometry(width + 0.06, 0.13, depth + 0.06), roofMat);
+      parapet.position.y = 0.185 + height + 0.065;
+      parapet.castShadow = true;
+      group.add(parapet);
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(width + 0.04, 0.07, 0.16), material([0xd77d63,0x78a9a0,0xd4b45f,0x9b83b7][variation]!));
+      awning.position.set(0, 0.48, -depth / 2 - 0.07);
+      group.add(awning);
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(width * 0.72, 0.09, 0.025), material(0xf0e4c7));
+      sign.position.set(0, 0.185 + height - 0.08, -depth / 2 - 0.025);
+      group.add(sign);
+    } else {
+      // Long industrial shed with roof ridges, skylights and loading doors.
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(width + 0.08, 0.1, depth + 0.08), roofMat);
+      roof.position.y = 0.185 + height + 0.05;
+      roof.castShadow = true;
+      group.add(roof);
+      for (let ridge = 0; ridge < 3; ridge++) {
+        const skylight = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, depth * 0.65), material(0x8fb5b5));
+        skylight.position.set((ridge - 1) * 0.22, 0.185 + height + 0.11, 0);
+        group.add(skylight);
+      }
+      const loadingDoor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, 0.035), material(0x596568));
+      loadingDoor.position.set(0.22, 0.34, -depth / 2 - 0.025);
+      group.add(loadingDoor);
+      const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.48, 7), material(0x77736a));
+      chimney.position.set(width * 0.3, 0.185 + height + 0.28, depth * 0.18);
+      chimney.castShadow = true;
       group.add(chimney);
     }
   }
@@ -281,15 +347,42 @@ function pointerToTile(event: PointerEvent) {
   return { x: Math.floor(hit.x + 0.5), z: Math.floor(hit.z + 0.5) };
 }
 
+let painting = false;
+let paintPointerId: number | null = null;
+let lastPaintedTile = "";
 renderer.domElement.addEventListener("pointermove", (event) => {
   const tile = pointerToTile(event);
   document.querySelector("#coords")!.textContent = tile ? `${tile.x}, ${tile.z}` : "—";
+  // Hold the left mouse button (or touch and drag) to paint roads, zones,
+  // trees, parks or bulldoze across successive tiles.
+  if (painting && paintPointerId === event.pointerId && (event.buttons & 1) === 1 && tile) {
+    const id = key(tile.x, tile.z);
+    if (id !== lastPaintedTile) {
+      lastPaintedTile = id;
+      placeTile(tile.x, tile.z);
+    }
+  }
 });
 renderer.domElement.addEventListener("pointerdown", (event) => {
-  if (event.button !== 0) return;
+  if (event.button !== 0 || !event.isPrimary) return;
+  painting = true;
+  paintPointerId = event.pointerId;
+  lastPaintedTile = "";
   const tile = pointerToTile(event);
-  if (tile) placeTile(tile.x, tile.z);
+  if (tile) {
+    lastPaintedTile = key(tile.x, tile.z);
+    placeTile(tile.x, tile.z);
+  }
 });
+const stopPainting = (event: PointerEvent) => {
+  if (paintPointerId !== event.pointerId) return;
+  painting = false;
+  paintPointerId = null;
+  lastPaintedTile = "";
+};
+renderer.domElement.addEventListener("pointerup", stopPainting);
+renderer.domElement.addEventListener("pointercancel", stopPainting);
+renderer.domElement.addEventListener("lostpointercapture", stopPainting);
 renderer.domElement.addEventListener("contextmenu", (event) => event.preventDefault());
 
 document.querySelectorAll<HTMLButtonElement>(".tool").forEach((button) => {
