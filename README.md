@@ -10,13 +10,13 @@ Build a living city from an empty map. Plan roads, zone land, provide services, 
 
 - **Web:** the primary development and testing target.
 - **Windows:** a desktop release using the same game code and simulation.
-- The simulation must remain independent from the rendering layer so it can be tested and reused on both platforms.
+- The simulation will be kept independent from rendering as the project grows, so it can be reused and tested on both platforms.
 
 ## Design direction
 
-- Isometric camera, with smooth zoom and camera movement. Camera rotation is a design goal, subject to the chosen art and grid system.
+- Isometric camera with zoom and map movement.
 - Simulation-led gameplay: roads, zoning, buildings, population, services, utilities, traffic, and city finances.
-- A readable interface that works with mouse, keyboard, and touch where practical.
+- A readable interface designed for desktop first, with touch support improved as the game develops.
 - Start with a focused playable city; expand systems in layers rather than attempting a full-scale city simulator immediately.
 
 ## Development principles
@@ -32,23 +32,26 @@ Build a living city from an empty map. Plan roads, zone land, provide services, 
 
 ### Phase 0 — Project foundation
 - [x] Recover and inspect the original WebGL prototype.
-- [ ] Establish the game vision, technical architecture, and roadmap.
-- [ ] Replace the prototype-only rendering setup with a maintainable project structure.
-- [ ] Add a repeatable build and test workflow.
+- [x] Establish the game vision and roadmap.
+- [x] Move to a Vite, TypeScript, and Three.js project structure.
+- [x] Add a GitHub Actions build check (first run still needs verification).
 
 ### Phase 1 — First playable city
-- [ ] Render a clear isometric map and grid.
-- [ ] Add camera pan and zoom.
-- [ ] Add road placement and removal.
-- [ ] Add residential, commercial, and industrial zoning.
-- [ ] Grow simple buildings in connected zones.
-- [ ] Add a basic simulation clock, population, income, and expenses.
-- [ ] Add pause and simulation speed controls.
-- [ ] Save and load a city locally.
+- [x] Render an isometric map and grid.
+- [x] Add camera pan and zoom.
+- [x] Add road placement and removal (bulldoze).
+- [x] Add residential, commercial, and industrial zoning.
+- [x] Grow simple buildings in zones connected to roads.
+- [x] Add an initial population and treasury loop.
+- [x] Add pause and simulation speed controls.
+- [x] Add local browser save and load.
+- [ ] Verify the first automated build and fix any issues.
+- [ ] Improve placement feedback and make simulation rules deterministic/testable.
 
 ### Phase 2 — A functioning town
+- [ ] Separate simulation logic from the Three.js rendering layer.
 - [ ] Add electricity and water networks.
-- [ ] Add demand, land value, and happiness.
+- [ ] Add demand, land value, happiness, and recurring income/expenses.
 - [ ] Add service buildings such as schools, clinics, and fire stations.
 - [ ] Add a budget panel and useful city statistics.
 - [ ] Add basic traffic and road connectivity.
@@ -62,14 +65,29 @@ Build a living city from an empty map. Plan roads, zone land, provide services, 
 
 ### Phase 4 — Release targets
 - [ ] Responsive browser experience.
-- [ ] Windows desktop packaging.
+- [ ] Windows desktop packaging using the same game code.
 - [ ] Reliable save migration and backups.
 - [ ] Performance settings for lower-powered devices.
-- [ ] Automated builds and release workflow.
+- [ ] Automated browser and Windows release workflow.
 
 ## Current status
 
-The repository currently contains an early single-file WebGL experiment: a 20 × 20 ground grid and a minimal title panel. It is a rendering proof of concept, not yet a playable city simulator. The next implementation step is to establish the project structure and build the first interactive isometric map.
+**Early playable prototype (0.1.0).** The game now has a Three.js isometric map, road and zone placement, simple road-connected building growth, a starter treasury and population counter, pause/speed controls, and local browser saving. It is a foundation for testing the core loop, not yet a full city simulation. The first GitHub Actions build check has been added and needs to run successfully before this prototype is considered verified.
+
+## Run locally
+
+Install Node.js 22 or newer, then run:
+
+```bash
+npm install
+npm run dev
+```
+
+Create a production build with:
+
+```bash
+npm run build
+```
 
 ## Scope note
 
