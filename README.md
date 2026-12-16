@@ -26,7 +26,7 @@ Build a living city from an empty map. Plan roads, zone land, provide services, 
 2. Keep simulation rules separate from graphics and interface code.
 3. Save data in a versioned format so future updates can migrate old cities.
 4. Test simulation rules without requiring WebGL.
-5. Keep browser and Windows builds on the same game code.
+5. Keep the PC website and Android APK on the same game code.
 6. Update this roadmap whenever project scope or implementation changes.
 
 ## Roadmap
@@ -73,7 +73,7 @@ Build a living city from an empty map. Plan roads, zone land, provide services, 
 - [x] Autosave city changes and migrate the existing save format.
 - [ ] Add a stable private Android signing key so APK updates can be installed over previous releases without losing app data.
 - [ ] Add cloud saves for syncing cities between PC and Android.
-- [ ] Automated PC web and Android APK release workflow.
+- [x] Automated PC web and Android APK release workflow.
 
 ## Current status
 
