@@ -1,10 +1,14 @@
-name: Build city.io
+name: Build city.io (PC + Android)
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -12,11 +16,65 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
       - name: Install dependencies
         run: npm install
-      - name: Build
+
+      - name: Build PC website
         run: npm run build
+
+      - name: Package PC website
+        run: zip -r city.io-pc-web.zip dist
+
+      - name: Generate Android project
+        run: npx cap add android
+
+      - name: Sync Android app
+        run: npx cap sync android
+
+      - name: Set Android version code
+        run: |
+          sed -i -E "s/versionCode [0-9]+/versionCode $GITHUB_RUN_NUMBER/" android/app/build.gradle
+          sed -i -E "s/versionName \"[^\"]+\"/versionName \"0.4.0-build.$GITHUB_RUN_NUMBER\"/" android/app/build.gradle
+
+      - name: Build Android APK
+        working-directory: android
+        run: ./gradlew assembleDebug
+
+      - name: Collect release files
+        run: |
+          mkdir -p release-assets
+          cp city.io-pc-web.zip release-assets/
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-assets/city.io-android.apk
+
+      - name: Upload build files
+        uses: actions/upload-artifact@v4
+        with:
+          name: city.io-builds
+          path: release-assets/*
+          if-no-files-found: error
+
+      - name: Publish latest GitHub release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest city.io builds
+          prerelease: true
+          make_latest: false
+          files: release-assets/*
+          body: |
+            Automated PC website and Android APK build from the latest main branch.
+
+            The APK is currently a debug-signed testing build. A stable private release-signing key is still needed before distributing APK updates as an install-over-existing-app upgrade.
