@@ -34,7 +34,7 @@ Build a living city from an empty map. Plan roads, zone land, provide services, 
 - [x] Recover and inspect the original WebGL prototype.
 - [x] Establish the game vision and roadmap.
 - [x] Move to a Vite, TypeScript, and Three.js project structure.
-- [x] Add a GitHub Actions build check (first run still needs verification).
+- [x] Add a GitHub Actions build check; the first build passed.
 
 ### Phase 1 — First playable city
 - [x] Render an isometric map and grid.
@@ -45,7 +45,7 @@ Build a living city from an empty map. Plan roads, zone land, provide services, 
 - [x] Add an initial population and treasury loop.
 - [x] Add pause and simulation speed controls.
 - [x] Add local browser save and load.
-- [ ] Verify the first automated build and fix any issues.
+- [x] Verify the first automated production build.
 - [ ] Improve placement feedback and make simulation rules deterministic/testable.
 
 ### Phase 2 — A functioning town
@@ -72,7 +72,7 @@ Build a living city from an empty map. Plan roads, zone land, provide services, 
 
 ## Current status
 
-**Early playable prototype (0.1.0).** The game now has a Three.js isometric map, road and zone placement, simple road-connected building growth, a starter treasury and population counter, pause/speed controls, and local browser saving. It is a foundation for testing the core loop, not yet a full city simulation. The first GitHub Actions build check has been added and needs to run successfully before this prototype is considered verified.
+**Early playable prototype (0.1.0).** The game now has a Three.js isometric map, road and zone placement, simple road-connected building growth, a starter treasury and population counter, pause/speed controls, and local browser saving. It is a foundation for testing the core loop, not yet a full city simulation. The GitHub Actions production build has passed. The prototype is still an early foundation and needs gameplay testing and simulation improvements.
 
 ## Run locally
 
