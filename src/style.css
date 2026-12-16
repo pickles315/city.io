@@ -7,3 +7,50 @@ main{flex:1;min-height:0;display:flex}.scene{position:relative;flex:1;min-width:
 @media(max-width:760px){.topbar{height:60px;padding:0 10px;gap:10px}.brand{font-size:18px}.brand-mark{width:27px;height:27px}.city-name{display:none}.stats{gap:10px}.stat{gap:5px}.stat-icon{display:none}.stat small{font-size:7px}.stat strong{font-size:10px}.build-panel{width:190px;padding:15px 10px}.panel-heading h1{font-size:15px}.panel-copy{font-size:10px;margin-bottom:14px}.tool{gap:6px;min-height:48px;padding:5px}.tool-symbol{width:25px;height:25px}.tool strong{font-size:10px}.tool small{font-size:8px}.tool kbd{display:none}.tool b{font-size:8px;min-width:30px}.bottombar{gap:9px;padding:0 9px;font-size:8px}.bottombar span:nth-child(2){display:none}}
 @media(max-width:480px){.build-panel{width:155px}.stats{gap:7px}.stat small{font-size:6px}.stat strong{font-size:9px}.tool b{display:none}.tool{min-height:44px}.tool small{font-size:7px}.section-title{font-size:8px}.bottombar span:nth-child(3){display:none}}
 .tool-symbol.tree{background:#294237;color:#9bd58a}.tool-symbol.park{background:#344637;color:#b5db8c}
+
+
+/* The browser edition is intentionally PC-only. */
+.desktop-only-notice{display:none}
+body.desktop-blocked #app{display:none}
+body.desktop-blocked .desktop-only-notice{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;text-align:center;background:#10171e;color:#e8edf1}
+.desktop-only-notice .notice-mark{display:grid;place-items:center;width:58px;height:58px;border-radius:16px;background:#6bc69a;color:#10251c;font-size:42px;font-weight:800}
+.desktop-only-notice h1{margin:22px 0 8px;font-size:28px}
+.desktop-only-notice p{max-width:380px;color:#a6b4bd;line-height:1.6;font-size:14px}
+.mobile-pad{display:none}
+
+/* Native Android edition: touch-first layout and on-screen map movement. */
+body.mobile-app{min-width:320px;overflow:hidden;touch-action:manipulation}
+body.mobile-app #app{height:100dvh}
+body.mobile-app main{flex-direction:column;min-height:0}
+body.mobile-app .topbar{height:56px;padding:0 10px;gap:10px}
+body.mobile-app .brand{font-size:18px}
+body.mobile-app .brand-mark{width:27px;height:27px}
+body.mobile-app .city-name{display:none}
+body.mobile-app .stats{gap:10px}
+body.mobile-app .stat{gap:5px}
+body.mobile-app .stat-icon{display:none}
+body.mobile-app .stat small{font-size:7px}
+body.mobile-app .stat strong{font-size:10px}
+body.mobile-app .icon-button{width:32px;height:32px}
+body.mobile-app .scene{flex:1;min-height:180px}
+body.mobile-app .build-panel{width:100%;height:164px;flex:none;padding:9px 10px;display:flex;flex-direction:row;align-items:stretch;gap:12px;overflow-x:auto;overflow-y:hidden;border-left:0;border-top:1px solid #2a3640}
+body.mobile-app .panel-heading,body.mobile-app .panel-copy{display:none}
+body.mobile-app .tool-section{display:flex;flex-direction:column;justify-content:flex-start;gap:4px;min-width:170px;margin:0}
+body.mobile-app .section-title{font-size:8px;margin:2px 0 5px}
+body.mobile-app .tool{min-height:42px;flex:none;padding:5px 7px;margin:0;gap:7px}
+body.mobile-app .tool-symbol{width:25px;height:25px}
+body.mobile-app .tool strong{font-size:10px}
+body.mobile-app .tool small{font-size:8px}
+body.mobile-app .tool kbd{display:none}
+body.mobile-app .tool b{font-size:8px;min-width:30px}
+body.mobile-app .panel-footer{min-width:110px;margin:0;padding:5px 0 0 10px;border-top:0;border-left:1px solid #2a3640}
+body.mobile-app .hint{display:none}
+body.mobile-app .simulation-row{align-items:flex-start;flex-direction:column;gap:8px}
+body.mobile-app .bottombar{display:none}
+body.mobile-app .mobile-pad{position:absolute;z-index:2;right:14px;bottom:12px;display:flex;flex-direction:column;align-items:center;gap:4px}
+body.mobile-app .mobile-pad>div{display:flex;gap:4px}
+body.mobile-app .mobile-pad button{width:42px;height:38px;border:1px solid #60756c;border-radius:9px;background:#1a2928ef;color:#e8f3ec;font-size:19px;touch-action:manipulation}
+body.mobile-app .scene-controls{top:12px;right:12px;bottom:auto}
+body.mobile-app .scene-controls button{width:38px;height:38px}
+body.mobile-app #world canvas{touch-action:manipulation}
+@media(max-width:760px){body.mobile-app .build-panel{width:100%}body.mobile-app .bottombar{display:none}}
