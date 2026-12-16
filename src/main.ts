@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { getGrowthCandidates } from "./simulation";
 import "./style.css";
 
 type Tool = "road" | "residential" | "commercial" | "industrial" | "tree" | "park" | "bulldoze";
@@ -83,6 +84,7 @@ let paused = false;
 let speed = 1;
 let simSeconds = 0;
 let lastGrowth = 0;
+let growthTick = 0;
 
 function material(color: number) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
@@ -200,10 +202,6 @@ function removeCell(x: number, z: number) {
   cells.delete(id);
 }
 
-function hasRoadNearby(x: number, z: number) {
-  return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => cells.get(key(x + dx!, z + dz!))?.kind === "road");
-}
-
 function updateStats() {
   document.querySelector("#money")!.textContent = "$" + money.toLocaleString("en-US");
   document.querySelector("#population")!.textContent = population.toLocaleString("en-US");
@@ -245,17 +243,11 @@ function placeTile(x: number, z: number) {
 }
 
 function growCity() {
-  const newBuildings: { x: number; z: number; kind: "home" | "shop" | "factory" }[] = [];
-  for (const [id, cell] of cells) {
-    if (cell.kind !== "residential" && cell.kind !== "commercial" && cell.kind !== "industrial") continue;
-    const [x, z] = id.split(",").map(Number);
-    if (hasRoadNearby(x!, z!) && Math.random() > 0.45) {
-      newBuildings.push({
-        x: x!, z: z!,
-        kind: cell.kind === "residential" ? "home" : cell.kind === "commercial" ? "shop" : "factory"
-      });
-    }
-  }
+  growthTick += 1;
+  const simulationCells = new Map(
+    [...cells.entries()].map(([id, cell]) => [id, { kind: cell.kind }] as const)
+  );
+  const newBuildings = getGrowthCandidates(simulationCells, growthTick);
   for (const building of newBuildings) {
     const old = cells.get(key(building.x, building.z));
     if (!old || (old.kind !== "residential" && old.kind !== "commercial" && old.kind !== "industrial")) continue;
