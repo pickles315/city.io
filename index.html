@@ -4,10 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#111820" />
-    <meta name="description" content="city.io is an isometric city-building simulation for web and Windows." />
+    <meta name="description" content="city.io is a PC-first isometric city-building simulation, with a separate Android edition." />
     <title>city.io</title>
   </head>
   <body>
+    <section class="desktop-only-notice"><div class="notice-mark">c</div><h1>city.io is a PC game</h1><p>Open city.io on a desktop or laptop to play the browser version. The Android app has its own touch controls.</p></section>
     <div id="app">
       <header class="topbar">
         <a class="brand" href="#"><span class="brand-mark">c</span><span>city<span class="brand-dot">.</span>io</span></a>
@@ -23,6 +24,7 @@
         <section class="scene" aria-label="Isometric city map">
           <div id="world"></div>
           <div class="scene-label"><span class="live-dot"></span> MAP VIEW <span id="coords">—</span></div>
+          <div class="mobile-pad" aria-label="Move the map"><button data-pan="0,-1" aria-label="Move map up">↑</button><div><button data-pan="-1,0" aria-label="Move map left">←</button><button data-pan="1,0" aria-label="Move map right">→</button></div><button data-pan="0,1" aria-label="Move map down">↓</button></div>
           <div class="scene-controls"><button id="zoom-in">+</button><button id="zoom-out">−</button><button id="reset-camera">⌖</button></div>
           <div class="toast" id="toast" role="status"></div>
         </section>
@@ -47,7 +49,7 @@
           <div class="panel-footer"><div class="simulation-row"><span><i class="live-dot"></i> SIMULATION</span><div><button id="pause-button">Ⅱ</button><button id="speed-button">1×</button></div></div><div class="hint">TIP <span>Connect zones to roads to help your town grow.</span></div></div>
         </aside>
       </main>
-      <footer class="bottombar"><span><b>LMB</b> Place</span><span><b>RMB + drag</b> Move camera</span><span><b>SCROLL</b> Zoom</span><span class="footer-version">EARLY BUILD · 0.3.0</span></footer>
+      <footer class="bottombar"><span><b>LMB</b> Place</span><span><b>RMB + drag</b> Move camera</span><span><b>SCROLL</b> Zoom</span><span class="footer-version">EARLY BUILD · 0.4.0</span></footer>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
