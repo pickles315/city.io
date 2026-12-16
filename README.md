@@ -14,6 +14,7 @@ Build a living city from an empty map. Plan roads, zone land, provide services, 
 
 ## Design direction
 
+- **Visual style: stylized 3D (D).** A miniature, colorful, polished city with readable shapes, varied architecture, and a little personality—between realistic and cartoonish.
 - Isometric camera with zoom and map movement.
 - Simulation-led gameplay: roads, zoning, buildings, population, services, utilities, traffic, and city finances.
 - A readable interface designed for desktop first, with touch support improved as the game develops.
