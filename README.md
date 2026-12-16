@@ -49,7 +49,8 @@ Build a living city from an empty map. Plan roads, zone land, provide services, 
 - [x] Verify the first automated production build.
 - [x] Add varied low-poly building silhouettes, roofs, windows, doors, and factory details.
 - [x] Add placeable trees and pocket parks.
-- [ ] Improve placement feedback and make simulation rules deterministic/testable.
+- [x] Move road-connected zone growth into a deterministic, graphics-independent simulation module.
+- [ ] Improve placement feedback and add automated simulation tests.
 
 ### Phase 2 — A functioning town
 - [ ] Separate simulation logic from the Three.js rendering layer.
@@ -75,7 +76,7 @@ Build a living city from an empty map. Plan roads, zone land, provide services, 
 
 ## Current status
 
-**Early playable prototype (0.2.0).** The game now has a Three.js isometric map, road and zone placement, varied low-poly buildings with facade details, placeable trees and pocket parks, simple road-connected building growth, a starter treasury and population counter, pause/speed controls, and local browser saving. It is a foundation for testing the core loop, not yet a full city simulation. The GitHub Actions production build has passed. The prototype is still an early foundation and needs gameplay testing and simulation improvements.
+**Early playable prototype (0.3.0).** The game now has a Three.js isometric map, road and zone placement, varied low-poly buildings with facade details, placeable trees and pocket parks, deterministic road-connected building growth rules in a separate simulation module, a starter treasury and population counter, pause/speed controls, and local browser saving. It is a foundation for testing the core loop, not yet a full city simulation. The GitHub Actions production build has passed for the previous milestone; the latest simulation update is awaiting its build check. The prototype is still an early foundation and needs gameplay testing and simulation improvements.
 
 ## Run locally
 
