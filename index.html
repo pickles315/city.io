@@ -1,310 +1,50 @@
-<!DOCTYPE html>
-<html>
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>My City Builder</title>
-
-<style>
-html, body {
-    margin: 0;
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    background: #87ceeb;
-}
-
-canvas {
-    width: 100%;
-    height: 100%;
-    display: block;
-}
-
-#ui {
-    position: fixed;
-    top: 15px;
-    left: 15px;
-    padding: 12px 16px;
-    background: rgba(0,0,0,.75);
-    color: white;
-    font-family: Arial, sans-serif;
-    border-radius: 8px;
-}
-</style>
-</head>
-
-<body>
-
-<div id="ui">
-    🏙️ My City Builder<br>
-    <small>City Grid</small>
-</div>
-
-<canvas id="canvas"></canvas>
-
-<script>
-
-const canvas = document.getElementById("canvas");
-const gl = canvas.getContext("webgl");
-
-if (!gl) {
-    document.getElementById("ui").textContent =
-        "WebGL is not available";
-    throw new Error("WebGL unavailable");
-}
-
-
-/* =========================
-   SHADERS
-========================= */
-
-const vertexShaderSource = `
-attribute vec3 position;
-
-uniform float rotation;
-
-void main() {
-
-    float c = cos(rotation);
-    float s = sin(rotation);
-
-    float x = position.x * c - position.z * s;
-    float z = position.x * s + position.z * c;
-
-    gl_Position = vec4(
-        x * 0.12,
-        position.y * 0.12,
-        z * 0.06 - 0.45,
-        1.0
-    );
-}
-`;
-
-const fragmentShaderSource = `
-precision mediump float;
-
-uniform vec4 color;
-
-void main() {
-    gl_FragColor = color;
-}
-`;
-
-
-function createShader(type, source) {
-
-    const shader = gl.createShader(type);
-
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-
-    return shader;
-}
-
-
-const vertexShader =
-    createShader(
-        gl.VERTEX_SHADER,
-        vertexShaderSource
-    );
-
-const fragmentShader =
-    createShader(
-        gl.FRAGMENT_SHADER,
-        fragmentShaderSource
-    );
-
-
-const program = gl.createProgram();
-
-gl.attachShader(program, vertexShader);
-gl.attachShader(program, fragmentShader);
-
-gl.linkProgram(program);
-gl.useProgram(program);
-
-
-/* =========================
-   POSITION
-========================= */
-
-const position =
-    gl.getAttribLocation(
-        program,
-        "position"
-    );
-
-const rotation =
-    gl.getUniformLocation(
-        program,
-        "rotation"
-    );
-
-const color =
-    gl.getUniformLocation(
-        program,
-        "color"
-    );
-
-
-/* =========================
-   GRID
-========================= */
-
-const gridSize = 20;
-const tileSize = 2;
-
-const vertices = [];
-
-
-/*
-    Each tile is a thin square.
-*/
-
-for (let x = 0; x < gridSize; x++) {
-
-    for (let z = 0; z < gridSize; z++) {
-
-        const x1 =
-            (x - gridSize / 2) * tileSize;
-
-        const z1 =
-            (z - gridSize / 2) * tileSize;
-
-        const x2 =
-            x1 + tileSize;
-
-        const z2 =
-            z1 + tileSize;
-
-        // Top
-        vertices.push(
-            x1, 0, z1,
-            x2, 0, z1,
-            x2, 0, z2,
-
-            x1, 0, z1,
-            x2, 0, z2,
-            x1, 0, z2
-        );
-    }
-}
-
-
-/* =========================
-   BUFFER
-========================= */
-
-const buffer = gl.createBuffer();
-
-gl.bindBuffer(
-    gl.ARRAY_BUFFER,
-    buffer
-);
-
-gl.bufferData(
-    gl.ARRAY_BUFFER,
-    new Float32Array(vertices),
-    gl.STATIC_DRAW
-);
-
-gl.enableVertexAttribArray(position);
-
-gl.vertexAttribPointer(
-    position,
-    3,
-    gl.FLOAT,
-    false,
-    0,
-    0
-);
-
-
-/* =========================
-   RESIZE
-========================= */
-
-function resize() {
-
-    const dpr =
-        window.devicePixelRatio || 1;
-
-    canvas.width =
-        window.innerWidth * dpr;
-
-    canvas.height =
-        window.innerHeight * dpr;
-
-    gl.viewport(
-        0,
-        0,
-        canvas.width,
-        canvas.height
-    );
-}
-
-window.addEventListener(
-    "resize",
-    resize
-);
-
-resize();
-
-
-/* =========================
-   RENDER
-========================= */
-
-let angle = 0;
-
-function render() {
-
-    gl.clearColor(
-        0.45,
-        0.65,
-        0.85,
-        1
-    );
-
-    gl.clear(
-        gl.COLOR_BUFFER_BIT
-    );
-
-    /*
-        Slightly rotate the entire
-        city so you can see the grid.
-    */
-    angle = -0.35;
-
-    gl.uniform1f(
-        rotation,
-        angle
-    );
-
-    /*
-        Green city ground
-    */
-    gl.uniform4f(
-        color,
-        0.18,
-        0.55,
-        0.22,
-        1
-    );
-
-    gl.drawArrays(
-        gl.TRIANGLES,
-        0,
-        vertices.length / 3
-    );
-
-
-    requestAnimationFrame(render);
-}
-
-render();
-
-</script>
-
-</body>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#111820" />
+    <meta name="description" content="Build and manage your own living city in city.io." />
+    <title>city.io — Build your city</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <a class="brand" href="#"><span class="brand-mark">c</span><span>city<span class="brand-dot">.</span>io</span></a>
+        <div class="city-name"><span class="live-dot"></span> NEW CITY <small>DAY 1 · 08:00</small></div>
+        <div class="stats">
+          <div class="stat"><span class="stat-icon money">$</span><div><small>TREASURY</small><strong id="money">$25,000</strong></div></div>
+          <div class="stat"><span class="stat-icon people">⌂</span><div><small>POPULATION</small><strong id="population">0</strong></div></div>
+          <div class="stat"><span class="stat-icon happiness">✳</span><div><small>HAPPINESS</small><strong id="happiness">—</strong></div></div>
+        </div>
+        <button class="icon-button" id="save-button" title="Save city">↧</button>
+      </header>
+      <main>
+        <section class="scene" aria-label="Isometric city map">
+          <div id="world"></div>
+          <div class="scene-label"><span class="live-dot"></span> MAP VIEW <span id="coords">—</span></div>
+          <div class="scene-controls"><button id="zoom-in">+</button><button id="zoom-out">−</button><button id="reset-camera">⌖</button></div>
+          <div class="toast" id="toast" role="status"></div>
+        </section>
+        <aside class="build-panel">
+          <div class="panel-heading"><div><small>CONSTRUCTION</small><h1>Build your city</h1></div></div>
+          <p class="panel-copy">Choose a tool, then select a tile on the map.</p>
+          <div class="tool-section"><div class="section-title">INFRASTRUCTURE</div>
+            <button class="tool active" data-tool="road"><span class="tool-symbol">╱</span><span><strong>Road</strong><small>Connect your city</small></span><kbd>1</kbd><b>$120</b></button>
+          </div>
+          <div class="tool-section"><div class="section-title">ZONES</div>
+            <button class="tool" data-tool="residential"><span class="tool-symbol res">⌂</span><span><strong>Residential</strong><small>Homes and apartments</small></span><kbd>2</kbd><b>$80</b></button>
+            <button class="tool" data-tool="commercial"><span class="tool-symbol com">▦</span><span><strong>Commercial</strong><small>Shops and services</small></span><kbd>3</kbd><b>$100</b></button>
+            <button class="tool" data-tool="industrial"><span class="tool-symbol ind">▤</span><span><strong>Industrial</strong><small>Jobs and production</small></span><kbd>4</kbd><b>$100</b></button>
+          </div>
+          <div class="tool-section"><div class="section-title">CITY TOOLS</div>
+            <button class="tool" data-tool="bulldoze"><span class="tool-symbol bulldoze">×</span><span><strong>Bulldoze</strong><small>Clear a tile</small></span><kbd>X</kbd><b>Free</b></button>
+          </div>
+          <div class="panel-footer"><div class="simulation-row"><span><i class="live-dot"></i> SIMULATION</span><div><button id="pause-button">Ⅱ</button><button id="speed-button">1×</button></div></div><div class="hint">TIP <span>Connect zones to roads to help your town grow.</span></div></div>
+        </aside>
+      </main>
+      <footer class="bottombar"><span><b>LMB</b> Place</span><span><b>RMB + drag</b> Move camera</span><span><b>SCROLL</b> Zoom</span><span class="footer-version">EARLY BUILD · 0.1.0</span></footer>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
 </html>
