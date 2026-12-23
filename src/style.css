@@ -54,3 +54,7 @@ body.mobile-app .scene-controls{top:12px;right:12px;bottom:auto}
 body.mobile-app .scene-controls button{width:38px;height:38px}
 body.mobile-app #world canvas{touch-action:manipulation}
 @media(max-width:760px){body.mobile-app .build-panel{width:100%}body.mobile-app .bottombar{display:none}}
+
+/* Touch gestures: keep pinch zoom separate from map painting. */
+body.mobile-app #world canvas{touch-action:none}
+#new-city-button{font-size:17px}
