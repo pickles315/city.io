@@ -67,6 +67,8 @@ controls.enableRotate = false;
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.enablePan = true;
+// Native touch gestures are handled below so pinch-to-zoom can never trigger a build.
+if (isNativeApp) controls.enabled = false;
 controls.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
 controls.mouseButtons.RIGHT = THREE.MOUSE.PAN;
 controls.minZoom = 0.6;
@@ -93,6 +95,7 @@ let speed = 1;
 let simSeconds = 0;
 let lastGrowth = 0;
 let growthTick = 0;
+let economySeconds = 0;
 
 function material(color: number) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
@@ -332,6 +335,20 @@ function placeTile(x: number, z: number) {
   persistCity();
 }
 
+function runEconomy() {
+  const counts = { home: 0, shop: 0, factory: 0, road: 0, tree: 0, park: 0 };
+  for (const cell of cells.values()) {
+    if (cell.kind in counts) counts[cell.kind as keyof typeof counts] += 1;
+  }
+  const income = population + counts.home * 4 + counts.shop * 18 + counts.factory * 12;
+  const upkeep = counts.road + counts.tree + counts.park * 2;
+  const net = income - upkeep;
+  money = Math.max(0, money + net);
+  updateStats();
+  persistCity();
+  if (net !== 0) showToast(net > 0 ? `City income +${net.toLocaleString("en-US")}` : `City upkeep -${Math.abs(net).toLocaleString("en-US")}`);
+}
+
 function growCity() {
   growthTick += 1;
   const simulationCells = new Map(
@@ -364,12 +381,42 @@ function pointerToTile(event: PointerEvent) {
 let painting = false;
 let paintPointerId: number | null = null;
 let lastPaintedTile = "";
+const activeTouches = new Map<number, { x: number; y: number }>();
+let pinchDistance = 0;
+let touchStart: { x: number; y: number; tile: { x: number; z: number } | null } | null = null;
+let touchMoved = false;
+let touchPinching = false;
+const distanceBetweenTouches = () => {
+  const points = [...activeTouches.values()];
+  return points.length < 2 ? 0 : Math.hypot(points[0]!.x - points[1]!.x, points[0]!.y - points[1]!.y);
+};
 renderer.domElement.addEventListener("pointermove", (event) => {
+  if (event.pointerType === "touch" && activeTouches.has(event.pointerId)) {
+    activeTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (activeTouches.size >= 2) {
+      const nextDistance = distanceBetweenTouches();
+      if (pinchDistance > 0 && nextDistance > 0) zoom(nextDistance / pinchDistance);
+      pinchDistance = nextDistance;
+      touchPinching = true;
+      painting = false;
+      touchStart = null;
+      event.preventDefault();
+      return;
+    }
+    if (touchStart && !touchMoved && Math.hypot(event.clientX - touchStart.x, event.clientY - touchStart.y) > 8) {
+      touchMoved = true;
+      painting = true;
+      const startTile = touchStart.tile;
+      if (startTile) {
+        lastPaintedTile = key(startTile.x, startTile.z);
+        placeTile(startTile.x, startTile.z);
+      }
+    }
+  }
   const tile = pointerToTile(event);
   document.querySelector("#coords")!.textContent = tile ? `${tile.x}, ${tile.z}` : "—";
-  // Hold the left mouse button (or touch and drag) to paint roads, zones,
-  // trees, parks or bulldoze across successive tiles.
-  if (painting && paintPointerId === event.pointerId && (event.buttons & 1) === 1 && tile) {
+  if (event.pointerType === "touch" && activeTouches.size >= 2) return;
+  if (painting && paintPointerId === event.pointerId && tile && (event.pointerType === "touch" || (event.buttons & 1) === 1)) {
     const id = key(tile.x, tile.z);
     if (id !== lastPaintedTile) {
       lastPaintedTile = id;
@@ -378,11 +425,29 @@ renderer.domElement.addEventListener("pointermove", (event) => {
   }
 });
 renderer.domElement.addEventListener("pointerdown", (event) => {
-  if (event.button !== 0 || !event.isPrimary) return;
+  if (event.button !== 0 || !event.isPrimary && event.pointerType !== "touch") return;
+  renderer.domElement.setPointerCapture(event.pointerId);
+  if (event.pointerType === "touch") {
+    activeTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (activeTouches.size >= 2) {
+      touchPinching = true;
+      pinchDistance = distanceBetweenTouches();
+      touchStart = null;
+      painting = false;
+      paintPointerId = null;
+      event.preventDefault();
+      return;
+    }
+    touchStart = { x: event.clientX, y: event.clientY, tile: pointerToTile(event) };
+    touchMoved = false;
+    touchPinching = false;
+    paintPointerId = event.pointerId;
+    lastPaintedTile = "";
+    return;
+  }
   painting = true;
   paintPointerId = event.pointerId;
   lastPaintedTile = "";
-  renderer.domElement.setPointerCapture(event.pointerId);
   const tile = pointerToTile(event);
   if (tile) {
     lastPaintedTile = key(tile.x, tile.z);
@@ -390,6 +455,21 @@ renderer.domElement.addEventListener("pointerdown", (event) => {
   }
 });
 const stopPainting = (event: PointerEvent) => {
+  if (event.pointerType === "touch") {
+    const wasPinching = touchPinching || activeTouches.size > 1;
+    activeTouches.delete(event.pointerId);
+    if (activeTouches.size < 2) pinchDistance = 0;
+    if (activeTouches.size === 0) {
+      if (!wasPinching && !touchMoved && touchStart?.tile) placeTile(touchStart.tile.x, touchStart.tile.z);
+      touchStart = null;
+      touchMoved = false;
+      touchPinching = false;
+      painting = false;
+      paintPointerId = null;
+      lastPaintedTile = "";
+    }
+    return;
+  }
   if (paintPointerId !== event.pointerId) return;
   painting = false;
   paintPointerId = null;
@@ -476,22 +556,61 @@ function saveCity() {
   showToast("City saved on this device");
 }
 
-function loadCity() {
-  const raw = localStorage.getItem("cityio-save-v1");
-  if (!raw) return;
+function clearCityState() {
+  city.clear();
+  cells.clear();
+  money = 25000;
+  population = 0;
+  growthTick = 0;
+  simSeconds = 0;
+  lastGrowth = 0;
+  economySeconds = 0;
+  updateStats();
+}
+function applySaveData(data: SaveData) {
+  clearCityState();
+  for (const cell of data.cells) {
+    if (Number.isInteger(cell.x) && Number.isInteger(cell.z) && Math.abs(cell.x) <= mapLimit && Math.abs(cell.z) <= mapLimit) {
+      putCell(cell.x, cell.z, cell.kind);
+    }
+  }
+  money = Number.isFinite(data.money) ? data.money : 25000;
+  population = Number.isFinite(data.population) ? data.population : 0;
+  updateStats();
+  persistCity();
+}
+function readSave(raw: string | null): SaveData | null {
+  if (!raw) return null;
   try {
     const data = JSON.parse(raw) as SaveData;
-    if ((data.version !== 1 && data.version !== 2) || !Array.isArray(data.cells)) return;
-    for (const cell of data.cells) putCell(cell.x, cell.z, cell.kind);
-    money = data.money;
-    population = data.population;
-    updateStats();
-    if (data.version === 1) persistCity();
-  } catch {
-    showToast("Couldn't load the saved city");
-  }
+    if ((data.version !== 1 && data.version !== 2) || !Array.isArray(data.cells)) return null;
+    return data;
+  } catch { return null; }
+}
+function loadCity() {
+  const data = readSave(localStorage.getItem("cityio-save-v1"));
+  if (!data) return;
+  applySaveData(data);
+}
+function newCity() {
+  if (!window.confirm("Start a new city? Your current city will be saved as the previous city so you can restore it later.")) return;
+  const current = localStorage.getItem("cityio-save-v1");
+  if (current) localStorage.setItem("cityio-previous-city-v1", current);
+  clearCityState();
+  persistCity();
+  showToast("New city created");
+}
+function loadPreviousCity() {
+  const previous = readSave(localStorage.getItem("cityio-previous-city-v1"));
+  if (!previous) { showToast("No previous city is saved yet"); return; }
+  const current = localStorage.getItem("cityio-save-v1");
+  if (current) localStorage.setItem("cityio-previous-city-v1", current);
+  applySaveData(previous);
+  showToast("Previous city loaded");
 }
 document.querySelector("#save-button")!.addEventListener("click", saveCity);
+document.querySelector("#new-city-button")!.addEventListener("click", newCity);
+document.querySelector("#load-button")!.addEventListener("click", loadPreviousCity);
 window.addEventListener("pagehide", persistCity);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") persistCity();
@@ -505,6 +624,7 @@ function animate() {
   const delta = Math.min(clock.getDelta(), 0.05);
   if (!paused) {
     simSeconds += delta * speed;
+    if (simSeconds - economySeconds >= 10) { economySeconds = simSeconds; runEconomy(); }
     if (simSeconds - lastGrowth >= 9) {
       lastGrowth = simSeconds;
       growCity();
