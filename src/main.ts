@@ -54,7 +54,8 @@ ground.receiveShadow = true;
 scene.add(ground);
 
 const grid = new THREE.GridHelper(24, 24, 0x91a58b, 0x91a58b);
-grid.position.y = 0.012;
+// Grid lines sit between tile centres, matching the placement coordinates.
+grid.position.set(0.5, 0.012, 0.5);
 const gridMaterials = Array.isArray(grid.material) ? grid.material : [grid.material];
 gridMaterials.forEach((material) => { material.transparent = true; material.opacity = 0.22; });
 scene.add(grid);
@@ -340,7 +341,8 @@ function runEconomy() {
   for (const cell of cells.values()) {
     if (cell.kind in counts) counts[cell.kind as keyof typeof counts] += 1;
   }
-  const income = population + counts.home * 4 + counts.shop * 18 + counts.factory * 12;
+  const workplaceIncome = population > 0 ? counts.shop * 18 + counts.factory * 12 : 0;
+  const income = population + counts.home * 4 + workplaceIncome;
   const upkeep = counts.road + counts.tree + counts.park * 2;
   const net = income - upkeep;
   money = Math.max(0, money + net);
@@ -354,7 +356,7 @@ function growCity() {
   const simulationCells = new Map(
     [...cells.entries()].map(([id, cell]) => [id, { kind: cell.kind }] as const)
   );
-  const newBuildings = getGrowthCandidates(simulationCells, growthTick);
+  const newBuildings = getGrowthCandidates(simulationCells, growthTick, population);
   for (const building of newBuildings) {
     const old = cells.get(key(building.x, building.z));
     if (!old || (old.kind !== "residential" && old.kind !== "commercial" && old.kind !== "industrial")) continue;
