@@ -4,10 +4,10 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { getGrowthCandidates } from "./simulation";
 import "./style.css";
 
-type Tool = "road" | "residential" | "commercial" | "industrial" | "tree" | "park" | "bulldoze";
+type Tool = "road" | "residential" | "commercial" | "industrial" | "tree" | "park" | "school" | "library" | "bulldoze";
 type Kind = Tool | "home" | "shop" | "factory";
 type Cell = { kind: Kind; mesh: THREE.Group };
-type SaveData = { version: 1 | 2; money: number; population: number; cells: { x: number; z: number; kind: Kind }[] };
+type SaveData = { version: 1 | 2 | 3; money: number; population: number; educatedPopulation?: number; cells: { x: number; z: number; kind: Kind }[] };
 
 const isNativeApp = Capacitor.isNativePlatform();
 if (isNativeApp) document.body.classList.add("mobile-app");
@@ -82,15 +82,16 @@ const hit = new THREE.Vector3();
 const cells = new Map<string, Cell>();
 const mapLimit = 12;
 const key = (x: number, z: number) => `${x},${z}`;
-const costs: Record<Tool, number> = { road: 120, residential: 80, commercial: 100, industrial: 100, tree: 60, park: 180, bulldoze: 0 };
+const costs: Record<Tool, number> = { road: 120, residential: 80, commercial: 100, industrial: 100, tree: 60, park: 180, school: 650, library: 420, bulldoze: 0 };
 const tileColors: Record<string, number> = {
   road: 0x454d52, residential: 0x477b5c, commercial: 0x76618d, industrial: 0x9a8050,
-  home: 0xd2b58c, shop: 0xb5a2d1, factory: 0xb6a477, tree: 0x477c54, park: 0x609565
+  home: 0xd2b58c, shop: 0xb5a2d1, factory: 0xb6a477, tree: 0x477c54, park: 0x609565, school: 0xd9b85e, library: 0x75a8b5
 };
 
 let selectedTool: Tool = "road";
 let money = 25000;
 let population = 0;
+let educatedPopulation = 0;
 let paused = false;
 let speed = 1;
 let simSeconds = 0;
@@ -163,6 +164,27 @@ function makeTile(kind: Kind, x: number, z: number) {
       const bench = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.055, 0.08), material(0x79563d));
       bench.position.set(0.25, 0.2, -0.22);
       group.add(bench);
+    }
+  } else if (kind === "school" || kind === "library") {
+    const school = kind === "school";
+    const wall = material(school ? 0xd8c18a : 0x9bbfc2);
+    const roof = material(school ? 0x9b6252 : 0x536f7b);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.76, school ? 0.62 : 0.78, 0.72), wall);
+    body.position.y = school ? 0.49 : 0.57; body.castShadow = true; group.add(body);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.12, 0.8), roof);
+    top.position.y = school ? 0.86 : 1.0; top.castShadow = true; group.add(top);
+    for (let i = 0; i < 3; i++) {
+      const window = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.18, 0.025), material(0x9ed5df));
+      window.position.set((i - 1) * 0.23, 0.53, -0.375); group.add(window);
+    }
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.27, 0.035), material(0x594a3e));
+    door.position.set(0, 0.29, -0.38); group.add(door);
+    if (school) {
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.03), material(0xf3e7c5));
+      sign.position.set(0, 0.77, -0.39); group.add(sign);
+    } else {
+      const sideWing = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.48, 0.28), material(0x789ba1));
+      sideWing.position.set(0.42, 0.4, 0.12); group.add(sideWing);
     }
   } else {
     // Procedural low-poly building families. Each tile gets a stable style
@@ -298,6 +320,8 @@ function updateStats() {
   document.querySelector("#money")!.textContent = "$" + money.toLocaleString("en-US");
   document.querySelector("#population")!.textContent = population.toLocaleString("en-US");
   document.querySelector("#happiness")!.textContent = population ? "78%" : "—";
+  const education = document.querySelector("#education");
+  if (education) education.textContent = population ? `${educatedPopulation.toLocaleString("en-US")} / ${population.toLocaleString("en-US")}` : "—";
 }
 
 let toastTimer = 0;
@@ -314,7 +338,7 @@ function placeTile(x: number, z: number) {
   const existing = cells.get(key(x, z));
   if (selectedTool === "bulldoze") {
     if (!existing) return;
-    if (existing.kind === "home") population = Math.max(0, population - 4);
+    if (existing.kind === "home") { population = Math.max(0, population - 4); educatedPopulation = Math.min(educatedPopulation, population); }
     removeCell(x, z);
     updateStats();
     persistCity();
@@ -325,6 +349,8 @@ function placeTile(x: number, z: number) {
     showToast("That tile is already occupied");
     return;
   }
+  if (selectedTool === "school" && population < 4) { showToast("A school needs at least 4 residents"); return; }
+  if (selectedTool === "library" && population < 8) { showToast("A library needs at least 8 residents"); return; }
   const cost = costs[selectedTool];
   if (money < cost) {
     showToast("Not enough money");
@@ -342,8 +368,13 @@ function runEconomy() {
     if (cell.kind in counts) counts[cell.kind as keyof typeof counts] += 1;
   }
   const workplaceIncome = population > 0 ? counts.shop * 18 + counts.factory * 12 : 0;
-  const income = population + counts.home * 4 + workplaceIncome;
-  const upkeep = counts.road + counts.tree + counts.park * 2;
+  const skilledIncome = Math.floor(educatedPopulation * 2);
+  const income = population + counts.home * 4 + workplaceIncome + skilledIncome;
+  const schoolCount = [...cells.values()].filter(cell => cell.kind === "school").length;
+  const libraryCount = [...cells.values()].filter(cell => cell.kind === "library").length;
+  const newlyEducated = Math.min(population - educatedPopulation, schoolCount + libraryCount);
+  if (newlyEducated > 0) educatedPopulation += newlyEducated;
+  const upkeep = counts.road + counts.tree + counts.park * 2 + schoolCount * 8 + libraryCount * 5;
   const net = income - upkeep;
   money = Math.max(0, money + net);
   updateStats();
@@ -491,7 +522,7 @@ document.querySelectorAll<HTMLButtonElement>(".tool").forEach((button) => {
 });
 
 window.addEventListener("keydown", (event) => {
-  const shortcuts: Record<string, Tool> = { "1": "road", "2": "residential", "3": "commercial", "4": "industrial", "5": "tree", "6": "park", x: "bulldoze", X: "bulldoze" };
+  const shortcuts: Record<string, Tool> = { "1": "road", "2": "residential", "3": "commercial", "4": "industrial", "5": "tree", "6": "park", "7": "school", "8": "library", x: "bulldoze", X: "bulldoze" };
   const tool = shortcuts[event.key];
   if (tool) document.querySelector<HTMLButtonElement>(`[data-tool="${tool}"]`)?.click();
   if (event.code === "Space") {
@@ -543,7 +574,7 @@ renderer.domElement.addEventListener("wheel", (event) => {
 
 function persistCity() {
   const data: SaveData = {
-    version: 2, money, population,
+    version: 3, money, population, educatedPopulation,
     cells: [...cells.entries()].map(([id, cell]) => {
       const [x, z] = id.split(",").map(Number);
       return { x: x!, z: z!, kind: cell.kind };
@@ -563,6 +594,7 @@ function clearCityState() {
   cells.clear();
   money = 25000;
   population = 0;
+  educatedPopulation = 0;
   growthTick = 0;
   simSeconds = 0;
   lastGrowth = 0;
@@ -578,6 +610,7 @@ function applySaveData(data: SaveData) {
   }
   money = Number.isFinite(data.money) ? data.money : 25000;
   population = Number.isFinite(data.population) ? data.population : 0;
+  educatedPopulation = Math.max(0, Math.min(population, Number.isFinite(data.educatedPopulation) ? data.educatedPopulation! : 0));
   updateStats();
   persistCity();
 }
@@ -585,7 +618,7 @@ function readSave(raw: string | null): SaveData | null {
   if (!raw) return null;
   try {
     const data = JSON.parse(raw) as SaveData;
-    if ((data.version !== 1 && data.version !== 2) || !Array.isArray(data.cells)) return null;
+    if ((data.version !== 1 && data.version !== 2 && data.version !== 3) || !Array.isArray(data.cells)) return null;
     return data;
   } catch { return null; }
 }
