@@ -56,8 +56,9 @@ Build a living city from an empty map. Plan roads, zone land, provide services, 
 - [ ] Separate simulation logic from the Three.js rendering layer.
 - [ ] Add electricity and water networks.
 - [ ] Add demand, land value, happiness, and recurring income/expenses.
-- [ ] Add a school and library system that gradually educates residents.
-- [ ] Track educated and uneducated residents, jobs, and workplace demand.
+- [x] Add placeable schools and libraries with gradual education progress.
+- [x] Track educated and uneducated residents and show education statistics.
+- [ ] Expand education into age groups, job matching, and workplace demand.
 - [ ] Add service buildings such as schools, libraries, clinics, and fire stations.
 - [ ] Add building levels and upgrades influenced by education, services, and land value.
 - [ ] Add a budget panel and useful city statistics.
@@ -81,7 +82,7 @@ Build a living city from an empty map. Plan roads, zone land, provide services, 
 
 ## Current status
 
-**Early playable prototype (0.5.0).** The game now has a Three.js isometric map with the grid aligned to tile placement, road and zone placement, more detailed low-poly houses, shops, and industrial buildings with distinct rooflines, windows, awnings, porches, skylights, and loading doors, placeable trees and pocket parks, deterministic road-connected building growth rules in a separate simulation module, a starter treasury and population counter, pause/speed controls, and local browser saving with automatic saves after city changes, population-gated commercial and industrial growth, recurring city income and upkeep, a new-city action with a previous-city restore slot, and dedicated Android pinch-to-zoom handling. The browser build is PC-only, while the Android APK has a dedicated touch layout and on-screen map movement. It is a foundation for testing the core loop, not yet a full city simulation. The next major simulation layer is planned around education, jobs, schools and libraries, service-driven building upgrades, and visible road traffic. The PC website and Android APK are configured to build together in GitHub Actions and publish to the rolling `latest` prerelease. The prototype is still an early foundation and needs gameplay testing and simulation improvements.
+**Early playable prototype (0.6.0).** The game now has a Three.js isometric map with the grid aligned to tile placement, road and zone placement, more detailed low-poly houses, shops, and industrial buildings with distinct rooflines, windows, awnings, porches, skylights, and loading doors, placeable trees and pocket parks, deterministic road-connected building growth rules in a separate simulation module, a starter treasury and population counter, pause/speed controls, and local browser saving with automatic saves after city changes, population-gated commercial and industrial growth, recurring city income and upkeep, a new-city action with a previous-city restore slot, dedicated Android pinch-to-zoom handling, and a first education layer with placeable schools and libraries, gradual resident education, education statistics, and education-related upkeep and income. Existing version 1 and 2 saves migrate automatically to save version 3. The browser build is PC-only, while the Android APK has a dedicated touch layout and on-screen map movement. It is a foundation for testing the core loop, not yet a full city simulation. The next major simulation layer will expand education into age groups and job matching, then add service-driven building upgrades and visible road traffic. The PC website and Android APK are configured to build together in GitHub Actions and publish to the rolling `latest` prerelease. The prototype is still an early foundation and needs gameplay testing and simulation improvements.
 
 ## Run locally
 
