@@ -39,7 +39,8 @@ export function hasAdjacentRoad(
  */
 export function getGrowthCandidates(
   cells: ReadonlyMap<string, SimulationCell>,
-  tick: number
+  tick: number,
+  population = 0
 ): GrowthBuilding[] {
   const candidates: GrowthBuilding[] = [];
 
@@ -55,6 +56,10 @@ export function getGrowthCandidates(
     const [x, z] = id.split(",").map(Number);
     if (!Number.isInteger(x) || !Number.isInteger(z)) continue;
     if (!hasAdjacentRoad(cells, x, z)) continue;
+    // A town must have residents before workplaces can develop. Industry
+    // unlocks first; shops need a larger local customer base.
+    if (cell.kind === "industrial" && population < 4) continue;
+    if (cell.kind === "commercial" && population < 8) continue;
 
     const coordinateHash = Math.abs((x * 73856093) ^ (z * 19349663));
     if ((coordinateHash + Math.max(0, Math.floor(tick))) % 4 !== 0) continue;
