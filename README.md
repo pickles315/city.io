@@ -50,7 +50,13 @@ Build a living city from an empty map. Plan roads, zone land, provide services, 
 - [x] Add varied low-poly building silhouettes, roofs, windows, doors, and factory details.
 - [x] Add placeable trees and pocket parks.
 - [x] Move road-connected zone growth into a deterministic, graphics-independent simulation module.
-- [x] Make road surfaces meet cleanly and remove gaps between connected tiles.\n- [x] Support click-and-drag placement and bulldozing across tiles.\n- [x] Replace basic block buildings with varied low-poly houses, shops, and industrial buildings.\n- [x] Add recurring city income and upkeep so developed cities earn money over time.\n- [x] Add New City and Load Previous City controls with a one-city backup.\n- [x] Separate Android pinch-to-zoom from touch placement to prevent accidental builds.\n- [ ] Improve placement feedback and add automated simulation tests.
+- [x] Make road surfaces meet cleanly and remove gaps between connected tiles.
+- [x] Support click-and-drag placement and bulldozing across tiles.
+- [x] Replace basic block buildings with varied low-poly houses, shops, and industrial buildings.
+- [x] Add recurring city income and upkeep so developed cities earn money over time.
+- [x] Add New City and Load Previous City controls with a one-city backup.
+- [x] Separate Android pinch-to-zoom from touch placement to prevent accidental builds.
+- [ ] Improve placement feedback and add automated simulation tests.
 
 ### Phase 2 — A functioning town
 - [ ] Separate simulation logic from the Three.js rendering layer.
