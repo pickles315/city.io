@@ -6,8 +6,8 @@ import "./style.css";
 
 type Tool = "road" | "residential" | "commercial" | "industrial" | "tree" | "park" | "school" | "library" | "bulldoze";
 type Kind = Tool | "home" | "shop" | "factory";
-type Cell = { kind: Kind; mesh: THREE.Group };
-type SaveData = { version: 1 | 2 | 3; money: number; population: number; educatedPopulation?: number; cells: { x: number; z: number; kind: Kind }[] };
+type Cell = { kind: Kind; mesh: THREE.Group; level: number };
+type SaveData = { version: 1 | 2 | 3 | 4; money: number; population: number; educatedPopulation?: number; childrenPopulation?: number; educatedChildren?: number; educatedAdults?: number; cells: { x: number; z: number; kind: Kind; level?: number }[] };
 
 const isNativeApp = Capacitor.isNativePlatform();
 if (isNativeApp) document.body.classList.add("mobile-app");
@@ -92,6 +92,10 @@ let selectedTool: Tool = "road";
 let money = 25000;
 let population = 0;
 let educatedPopulation = 0;
+let childrenPopulation = 0;
+let educatedChildren = 0;
+let educatedAdults = 0;
+const trafficCars: { mesh: THREE.Group; x: number; z: number; fromX: number; fromZ: number; toX: number; toZ: number; progress: number; previous: string | null; routeSeed: number }[] = [];
 let paused = false;
 let speed = 1;
 let simSeconds = 0;
@@ -286,13 +290,25 @@ function makeTile(kind: Kind, x: number, z: number) {
   return group;
 }
 
-function putCell(x: number, z: number, kind: Kind) {
+function addLevelBadge(mesh: THREE.Group, level: number) {
+  if (level <= 1) return;
+  const tint = level === 2 ? 0x8cc8b0 : 0xe0c36e;
+  for (let i = 0; i < level - 1; i++) {
+    const marker = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), material(tint));
+    marker.position.set(0.29 + i * 0.15, 0.95 + i * 0.06, 0.28);
+    marker.castShadow = true;
+    mesh.add(marker);
+  }
+}
+
+function putCell(x: number, z: number, kind: Kind, level = 1) {
   const id = key(x, z);
   const old = cells.get(id);
   if (old) city.remove(old.mesh);
   const mesh = makeTile(kind, x, z);
+  addLevelBadge(mesh, level);
   city.add(mesh);
-  cells.set(id, { kind, mesh });
+  cells.set(id, { kind, mesh, level });
   if (kind === "road") refreshAdjacentRoads(x, z);
 }
 
@@ -321,7 +337,8 @@ function updateStats() {
   document.querySelector("#population")!.textContent = population.toLocaleString("en-US");
   document.querySelector("#happiness")!.textContent = population ? "78%" : "—";
   const education = document.querySelector("#education");
-  if (education) education.textContent = population ? `${educatedPopulation.toLocaleString("en-US")} / ${population.toLocaleString("en-US")}` : "—";
+  const adults = Math.max(0, population - childrenPopulation);
+  if (education) education.textContent = population ? `Kids ${educatedChildren}/${childrenPopulation} · Adults ${educatedAdults}/${adults}` : "—";
 }
 
 let toastTimer = 0;
@@ -338,7 +355,13 @@ function placeTile(x: number, z: number) {
   const existing = cells.get(key(x, z));
   if (selectedTool === "bulldoze") {
     if (!existing) return;
-    if (existing.kind === "home") { population = Math.max(0, population - 4); educatedPopulation = Math.min(educatedPopulation, population); }
+    if (existing.kind === "home") {
+      population = Math.max(0, population - 4);
+      childrenPopulation = Math.max(0, childrenPopulation - 1);
+      educatedChildren = Math.min(educatedChildren, childrenPopulation);
+      educatedAdults = Math.min(educatedAdults, Math.max(0, population - childrenPopulation));
+      educatedPopulation = educatedChildren + educatedAdults;
+    }
     removeCell(x, z);
     updateStats();
     persistCity();
@@ -368,18 +391,37 @@ function runEconomy() {
     if (cell.kind in counts) counts[cell.kind as keyof typeof counts] += 1;
   }
   const workplaceIncome = population > 0 ? counts.shop * 18 + counts.factory * 12 : 0;
+  const levelIncome = [...cells.values()].reduce((sum, cell) => sum + (cell.level - 1) * (cell.kind === "home" ? 5 : cell.kind === "shop" ? 16 : cell.kind === "factory" ? 12 : 0), 0);
   const skilledIncome = Math.floor(educatedPopulation * 2);
-  const income = population + counts.home * 4 + workplaceIncome + skilledIncome;
+  const income = population + counts.home * 4 + workplaceIncome + skilledIncome + levelIncome;
   const schoolCount = [...cells.values()].filter(cell => cell.kind === "school").length;
   const libraryCount = [...cells.values()].filter(cell => cell.kind === "library").length;
-  const newlyEducated = Math.min(population - educatedPopulation, schoolCount + libraryCount);
-  if (newlyEducated > 0) educatedPopulation += newlyEducated;
+  const newChildEducation = Math.min(childrenPopulation - educatedChildren, schoolCount * 2);
+  const adultPopulation = Math.max(0, population - childrenPopulation);
+  const newAdultEducation = Math.min(adultPopulation - educatedAdults, libraryCount);
+  if (newChildEducation > 0) educatedChildren += newChildEducation;
+  if (newAdultEducation > 0) educatedAdults += newAdultEducation;
+  educatedPopulation = educatedChildren + educatedAdults;
+  const educationRatio = population > 0 ? educatedPopulation / population : 0;
+  let upgraded = 0;
+  for (const cell of cells.values()) {
+    if (cell.level >= 3) continue;
+    const canUpgradeHome = cell.kind === "home" && schoolCount > 0 && childrenPopulation > 0 && educatedChildren / childrenPopulation >= 0.45;
+    const canUpgradeWorkplace = (cell.kind === "shop" || cell.kind === "factory") && libraryCount > 0 && educationRatio >= 0.35;
+    if (canUpgradeHome || canUpgradeWorkplace) {
+      cell.level += 1;
+      addLevelBadge(cell.mesh, cell.level);
+      upgraded += 1;
+    }
+  }
   const upkeep = counts.road + counts.tree + counts.park * 2 + schoolCount * 8 + libraryCount * 5;
   const net = income - upkeep;
   money = Math.max(0, money + net);
   updateStats();
+  syncTrafficCars();
   persistCity();
-  if (net !== 0) showToast(net > 0 ? `City income +${net.toLocaleString("en-US")}` : `City upkeep -${Math.abs(net).toLocaleString("en-US")}`);
+  if (upgraded > 0) showToast(`${upgraded} building${upgraded === 1 ? "" : "s"} upgraded`);
+  else if (net !== 0) showToast(net > 0 ? `City income +${net.toLocaleString("en-US")}` : `City upkeep -${Math.abs(net).toLocaleString("en-US")}`);
 }
 
 function growCity() {
@@ -392,10 +434,11 @@ function growCity() {
     const old = cells.get(key(building.x, building.z));
     if (!old || (old.kind !== "residential" && old.kind !== "commercial" && old.kind !== "industrial")) continue;
     putCell(building.x, building.z, building.kind);
-    if (building.kind === "home") population += 4;
+    if (building.kind === "home") { population += 4; childrenPopulation += 1; }
     money += building.kind === "home" ? 25 : 45;
   }
   updateStats();
+  syncTrafficCars();
   if (newBuildings.length) {
     persistCity();
     showToast("Your city is starting to grow!");
@@ -574,10 +617,10 @@ renderer.domElement.addEventListener("wheel", (event) => {
 
 function persistCity() {
   const data: SaveData = {
-    version: 3, money, population, educatedPopulation,
+    version: 4, money, population, educatedPopulation, childrenPopulation, educatedChildren, educatedAdults,
     cells: [...cells.entries()].map(([id, cell]) => {
       const [x, z] = id.split(",").map(Number);
-      return { x: x!, z: z!, kind: cell.kind };
+      return { x: x!, z: z!, kind: cell.kind, level: cell.level };
     })
   };
   // Keep the original key so existing browser saves are upgraded in place.
@@ -595,6 +638,11 @@ function clearCityState() {
   money = 25000;
   population = 0;
   educatedPopulation = 0;
+  childrenPopulation = 0;
+  educatedChildren = 0;
+  educatedAdults = 0;
+  trafficCars.forEach(car => scene.remove(car.mesh));
+  trafficCars.length = 0;
   growthTick = 0;
   simSeconds = 0;
   lastGrowth = 0;
@@ -605,20 +653,24 @@ function applySaveData(data: SaveData) {
   clearCityState();
   for (const cell of data.cells) {
     if (Number.isInteger(cell.x) && Number.isInteger(cell.z) && Math.abs(cell.x) <= mapLimit && Math.abs(cell.z) <= mapLimit) {
-      putCell(cell.x, cell.z, cell.kind);
+      putCell(cell.x, cell.z, cell.kind, Math.max(1, Math.min(3, Number(cell.level) || 1)));
     }
   }
   money = Number.isFinite(data.money) ? data.money : 25000;
   population = Number.isFinite(data.population) ? data.population : 0;
-  educatedPopulation = Math.max(0, Math.min(population, Number.isFinite(data.educatedPopulation) ? data.educatedPopulation! : 0));
+  childrenPopulation = Math.max(0, Math.min(population, Number.isFinite(data.childrenPopulation) ? data.childrenPopulation! : Math.floor(population * 0.25)));
+  educatedChildren = Math.max(0, Math.min(childrenPopulation, Number.isFinite(data.educatedChildren) ? data.educatedChildren! : Math.floor((data.educatedPopulation ?? 0) * 0.25)));
+  educatedAdults = Math.max(0, Math.min(population - childrenPopulation, Number.isFinite(data.educatedAdults) ? data.educatedAdults! : (data.educatedPopulation ?? 0) - educatedChildren));
+  educatedPopulation = educatedChildren + educatedAdults;
   updateStats();
+  syncTrafficCars();
   persistCity();
 }
 function readSave(raw: string | null): SaveData | null {
   if (!raw) return null;
   try {
     const data = JSON.parse(raw) as SaveData;
-    if ((data.version !== 1 && data.version !== 2 && data.version !== 3) || !Array.isArray(data.cells)) return null;
+    if ((data.version !== 1 && data.version !== 2 && data.version !== 3 && data.version !== 4) || !Array.isArray(data.cells)) return null;
     return data;
   } catch { return null; }
 }
