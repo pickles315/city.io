@@ -362,11 +362,15 @@ function createCarMesh(seed: number) {
 
 function syncTrafficCars() {
   const roads = [...cells.entries()].filter(([, cell]) => cell.kind === "road").map(([id]) => id);
-  const desired = population >= 4 && roads.length >= 3 ? Math.min(10, Math.floor(population / 6), Math.floor(roads.length / 3)) : 0;
+  const connectedRoads = roads.filter(id => {
+    const [x, z] = id.split(",").map(Number);
+    return roadNeighbors(x!, z!).length > 0;
+  });
+  const desired = population >= 4 && connectedRoads.length >= 3 ? Math.min(10, Math.floor(population / 6), Math.floor(connectedRoads.length / 3)) : 0;
   while (trafficCars.length > desired) scene.remove(trafficCars.pop()!.mesh);
   while (trafficCars.length < desired) {
     const seed = trafficCars.length * 17 + growthTick * 3 + roads.length;
-    const origin = roads[Math.abs(seed) % roads.length]!;
+    const origin = connectedRoads[Math.abs(seed) % connectedRoads.length]!;
     const [x, z] = origin.split(",").map(Number);
     const next = chooseNextRoad(x!, z!, null, seed + 1);
     if (!next) break;
