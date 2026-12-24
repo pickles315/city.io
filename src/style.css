@@ -60,3 +60,5 @@ body.mobile-app #world canvas{touch-action:none}
 #new-city-button{font-size:17px}
 
 .stat-icon.education-icon{background:#293e49;color:#9ed3df}.tool-symbol.school{background:#494332;color:#f0d68b}.tool-symbol.library{background:#2d4248;color:#a5d1d5}
+
+.education-stat strong{font-size:10px;white-space:nowrap}.car-body{color:#d77d63}
