@@ -332,6 +332,70 @@ function removeCell(x: number, z: number) {
   if (cell.kind === "road") refreshAdjacentRoads(x, z);
 }
 
+function roadNeighbors(x: number, z: number) {
+  return [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]]
+    .filter(([nx, nz]) => cells.get(key(nx!, nz!))?.kind === "road")
+    .map(([nx, nz]) => ({ x: nx!, z: nz! }));
+}
+
+function chooseNextRoad(x: number, z: number, previous: string | null, seed: number) {
+  const neighbors = roadNeighbors(x, z);
+  const forward = neighbors.filter(next => key(next.x, next.z) !== previous);
+  const options = forward.length ? forward : neighbors;
+  if (!options.length) return null;
+  return options[Math.abs(seed) % options.length]!;
+}
+
+function createCarMesh(seed: number) {
+  const car = new THREE.Group();
+  const paint = material([0xd77d63, 0x7db7c0, 0xd7bd68, 0x9b8ac5, 0xe0e6e2][seed % 5]!);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.13, 0.19), paint);
+  body.position.y = 0.16; body.castShadow = true; car.add(body);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 0.15), material(0x9bbbc3));
+  cabin.position.set(-0.015, 0.26, 0); cabin.castShadow = true; car.add(cabin);
+  for (const wx of [-0.1, 0.1]) for (const wz of [-0.085, 0.085]) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.025, 6), material(0x283034));
+    wheel.rotation.x = Math.PI / 2; wheel.position.set(wx, 0.12, wz); car.add(wheel);
+  }
+  return car;
+}
+
+function syncTrafficCars() {
+  const roads = [...cells.entries()].filter(([, cell]) => cell.kind === "road").map(([id]) => id);
+  const desired = population >= 4 && roads.length >= 3 ? Math.min(10, Math.floor(population / 6), Math.floor(roads.length / 3)) : 0;
+  while (trafficCars.length > desired) scene.remove(trafficCars.pop()!.mesh);
+  while (trafficCars.length < desired) {
+    const seed = trafficCars.length * 17 + growthTick * 3 + roads.length;
+    const origin = roads[Math.abs(seed) % roads.length]!;
+    const [x, z] = origin.split(",").map(Number);
+    const next = chooseNextRoad(x!, z!, null, seed + 1);
+    if (!next) break;
+    const mesh = createCarMesh(seed);
+    mesh.position.set(x!, 0, z!); scene.add(mesh);
+    trafficCars.push({ mesh, x: x!, z: z!, fromX: x!, fromZ: z!, toX: next.x, toZ: next.z, progress: 0, previous: null, routeSeed: seed });
+  }
+}
+
+function animateTraffic(delta: number) {
+  for (const car of trafficCars) {
+    car.progress += delta * speed * 0.72;
+    while (car.progress >= 1) {
+      car.progress -= 1;
+      car.previous = key(car.fromX, car.fromZ);
+      car.x = car.toX; car.z = car.toZ;
+      car.fromX = car.x; car.fromZ = car.z;
+      car.routeSeed += 1;
+      const next = chooseNextRoad(car.x, car.z, car.previous, car.routeSeed);
+      if (next) { car.toX = next.x; car.toZ = next.z; }
+      else { car.toX = car.fromX; car.toZ = car.fromZ; car.progress = 0; }
+    }
+    const px = car.fromX + (car.toX - car.fromX) * car.progress;
+    const pz = car.fromZ + (car.toZ - car.fromZ) * car.progress;
+    car.mesh.position.set(px, 0, pz);
+    car.mesh.rotation.y = Math.atan2(car.toX - car.fromX, car.toZ - car.fromZ);
+  }
+}
+
 function updateStats() {
   document.querySelector("#money")!.textContent = "$" + money.toLocaleString("en-US");
   document.querySelector("#population")!.textContent = population.toLocaleString("en-US");
@@ -363,6 +427,7 @@ function placeTile(x: number, z: number) {
       educatedPopulation = educatedChildren + educatedAdults;
     }
     removeCell(x, z);
+    syncTrafficCars();
     updateStats();
     persistCity();
     showToast("Tile cleared");
@@ -381,6 +446,7 @@ function placeTile(x: number, z: number) {
   }
   money -= cost;
   putCell(x, z, selectedTool);
+  syncTrafficCars();
   updateStats();
   persistCity();
 }
@@ -717,6 +783,7 @@ function animate() {
       growCity();
     }
   }
+  animateTraffic(delta);
   controls.update();
   renderer.render(scene, camera);
 }
